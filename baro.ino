@@ -13,6 +13,7 @@ unsigned long prev_measure = millis();
 int f;
 int prev_f;
 long interval;
+float altcor = 0.125*24;
 
 Adafruit_BMP3XX bmp;
 Servo servo1;
@@ -81,7 +82,7 @@ float get_trend (){
 }
 
 int get_forecast() {
-  float p = bmp.pressure/100.00;
+  float p = bmp.pressure/100.00+altcor;
   int result = -1;
   update_pressure(p);
   float t = get_trend();
