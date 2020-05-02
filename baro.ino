@@ -86,9 +86,9 @@ int get_forecast() {
   update_pressure(p);
   float t = get_trend();
   if (p < 1009.00) {
-    if (t >= 0) {
+    if (t >= -0.2) {
       result = 2; //clearing or cooler weather;
-    }else if (t >= -1.50 && t < 0) {
+    }else if (t >= -1.50 && t < -0.2) {
       result = 1; //rain
     }else if (t < 1.5) {
       result = 0; //storm
