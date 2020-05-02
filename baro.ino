@@ -29,6 +29,17 @@ const uint8_t celsius[] = {
   SEG_A | SEG_D | SEG_E | SEG_F   // C
 };
 
+int move_servo(Servo servo,float min_angle,float max_angle, float min_val, float max_val, float value, bool reverse){
+   float range_angle = max_angle-min_angle+1;
+   float range_vals = max_val-min_val+1;
+   int angle = (value-min_val)/range_vals*range_angle+min_angle;
+   if (reverse == true) {
+    angle = max_angle-angle;
+   }
+   servo.write(angle);
+   return (value);
+}
+
 void update_pressure(float (val)) {
   for (int i=1; i<20; i++){
     pressure_vals[i-1] = pressure_vals[i];
@@ -124,6 +135,7 @@ void loop() {
   }
   float t = bmp.temperature;
   float p = bmp.pressure / 100.0;
+  float tr = get_trend();
   if (pressure_vals[0] == 0) {
     interval = 10000;
   }else{
@@ -136,7 +148,7 @@ void loop() {
   if ((millis() - prev_measure) > interval) {
     f = get_forecast();
     if (f != prev_f) {
-      servo1.write(178-(f*22));
+      move_servo(servo1,2.0,178.0, 0.0, 7.0, f, true);
       prev_f = f;
     }
     prev_measure = millis();
@@ -159,15 +171,16 @@ void loop() {
     Serial.print("; ");
   }
   Serial.println();
-  Serial.println(get_trend());
+  Serial.print("Trend: ");
+  Serial.println(tr);
   Serial.print("Forecast: ");
   Serial.println(f);
   #endif  
   
-  display.showNumberDec(int(t), false, 2, 0);
+  display.showNumberDec(round(t), false, 2, 0);
   display.setSegments(celsius, 2, 2);
   delay(2000);
-  display.showNumberDec(int(p));
+  display.showNumberDec(round(p));
   delay(2000);
   display.showNumberDec(f);
   delay(2000);  
