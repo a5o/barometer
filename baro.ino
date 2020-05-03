@@ -11,7 +11,7 @@
 
 const int wakeUpPin = 2;
 
-
+bool dispon = false;
 float altcor = 0.125*24;
 
 Adafruit_BMP3XX bmp;
@@ -28,11 +28,12 @@ const uint8_t celsius[] = {
 void wakeUp()
 {
     // Just a handler for the pin interrupt.
+    dispon=true;
 }
 
 void setup() {
   Serial.begin(9600);
-  pinMode(wakeUpPin, INPUT_PULLUP);  
+  pinMode(wakeUpPin, INPUT_PULLUP); 
   bmp.begin();
   // Set up oversampling and filter initialization
   bmp.setTemperatureOversampling(BMP3_OVERSAMPLING_8X);
@@ -45,7 +46,7 @@ void setup() {
 
 void loop() {
   attachInterrupt(0, wakeUp, LOW);
-  LowPower.powerDown(SLEEP_FOREVER, ADC_OFF, BOD_OFF);
+  LowPower.powerDown(SLEEP_8S, ADC_OFF, BOD_OFF);
   detachInterrupt(0); 
   Serial.println("on");
   bmp.performReading();
@@ -62,10 +63,13 @@ void loop() {
   Serial.println(ti);
   Serial.println(tr);
   Serial.println(ts);
-  display.showNumberDecEx(tint, 0b01000000, true, 3, 0);
-  display.setSegments(celsius, 1, 3);
-  delay(2000);
-  display.showNumberDec(round(p+altcor));
-  delay(2000);
-  display.clear();
+  if (dispon == true) {
+    display.showNumberDecEx(tint, 0b01000000, true, 3, 0);
+    display.setSegments(celsius, 1, 3);
+    delay(2000);
+    display.showNumberDec(round(p+altcor));
+    delay(2000);
+    display.clear();
+    dispon = false;
+  }
 }
