@@ -4,6 +4,10 @@
 //#include <TM1637Display.h>
 #include <LowPower.h>
 #include <LiquidCrystal_I2C.h>
+#include <SimpleDHT.h>
+
+int pinDHT11 = 4;
+SimpleDHT11 dht11(pinDHT11);
 
 #define DEBUG 1
 
@@ -20,8 +24,29 @@ float pressure_vals[13];
 
 Adafruit_BMP3XX bmp;
 
-
 LiquidCrystal_I2C lcd(0x27, 2, 1, 0, 4, 5, 6, 7, 3, POSITIVE); 
+
+byte arrowUp[] = {
+  B00100,
+  B01110,
+  B10101,
+  B00100,
+  B00100,
+  B00100,
+  B00100,
+  B00100
+};
+
+byte arrowDown[] = {
+  B00100,
+  B00100,
+  B00100,
+  B00100,
+  B00100,
+  B10101,
+  B01110,
+  B00100
+};
 
 // Create display object of type TM1637Display:
 //TM1637Display display = TM1637Display(CLK, DIO);
@@ -95,6 +120,8 @@ void setup() {
   //display.clear();
   //display.setBrightness(0);
   lcd.begin(16, 2); 
+  lcd.createChar(0, arrowUp);
+  lcd.createChar(1, arrowDown);
   lcd.clear();
   lcd.setBacklight(LOW);
 }
@@ -116,6 +143,9 @@ void loop() {
     float trd = get_trend(0);
     float trd2 = get_trend(6);
     //int tint = float_to_int(t,3,1);
+    byte temperature = 0;
+    byte humidity = 0;
+    dht11.read(&temperature, &humidity, NULL);
     lcd.setBacklight(HIGH);
     lcd.clear();
     lcd.setCursor(0, 0);
@@ -125,9 +155,11 @@ void loop() {
     lcd.print(p+altcor);
     lcd.print("h");
     lcd.setCursor( 0, 1 );
-    lcd.print(trd2);
-    lcd.setCursor( 8, 1 );
-    lcd.print(trd); 
+    lcd.print((int)humidity);
+    lcd.print("%H");
+    //lcd.print(trd2);
+    //lcd.setCursor( 8, 1 );
+    //lcd.print(trd); 
     //display.showNumberDecEx(tint, 0b11100000, true, 3, 0);
     //display.setSegments(celsius, 1, 3);
     //delay(2000);
