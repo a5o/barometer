@@ -6,8 +6,7 @@
 #include <LiquidCrystal_I2C.h>
 #include <SimpleDHT.h>
 
-int pinDHT11 = 4;
-SimpleDHT11 dht11(pinDHT11);
+
 
 #define DEBUG 1
 
@@ -26,27 +25,63 @@ Adafruit_BMP3XX bmp;
 
 LiquidCrystal_I2C lcd(0x27, 2, 1, 0, 4, 5, 6, 7, 3, POSITIVE); 
 
-byte arrowUp[] = {
+byte upup[] = {
   B00100,
   B01110,
-  B10101,
+  B11111,
+  B00000,
   B00100,
-  B00100,
-  B00100,
-  B00100,
-  B00100
+  B01110,
+  B11111,
+  B00000
 };
 
-byte arrowDown[] = {
+byte up[] = {
+  B00000,
+  B00000,
   B00100,
+  B01110,
+  B11111,
+  B00000,
+  B00000,
+  B00000
+};
+
+byte equal[] = {
+  B00000,
+  B00000,
+  B00000,
+  B11111,
+  B11111,
+  B00000,
+  B00000,
+  B00000
+};
+
+byte down[] = {
+  B00000,
+  B00000,
+  B00000,
+  B11111,
+  B01110,
   B00100,
+  B00000,
+  B00000
+};
+
+byte downdown[] = {
+  B00000,  
+  B11111,
+  B01110,
   B00100,
-  B00100,
-  B00100,
-  B10101,
+  B00000,
+  B11111,
   B01110,
   B00100
 };
+ 
+int pinDHT11 = 4;
+SimpleDHT11 dht11(pinDHT11);
 
 // Create display object of type TM1637Display:
 //TM1637Display display = TM1637Display(CLK, DIO);
@@ -120,8 +155,11 @@ void setup() {
   //display.clear();
   //display.setBrightness(0);
   lcd.begin(16, 2); 
-  lcd.createChar(0, arrowUp);
-  lcd.createChar(1, arrowDown);
+  lcd.createChar(0, downdown);
+  lcd.createChar(1, down);
+  lcd.createChar(2, equal);
+  lcd.createChar(3, up);
+  lcd.createChar(4, upup);
   lcd.clear();
   lcd.setBacklight(LOW);
 }
@@ -145,18 +183,45 @@ void loop() {
     //int tint = float_to_int(t,3,1);
     byte temperature = 0;
     byte humidity = 0;
-    dht11.read(&temperature, &humidity, NULL);
+    int err = SimpleDHTErrSuccess;
     lcd.setBacklight(HIGH);
     lcd.clear();
     lcd.setCursor(0, 0);
     lcd.print(t);
     lcd.print("\337C");
-    lcd.setCursor( 8, 0 );
-    lcd.print(p+altcor);
-    lcd.print("h");
+    if ((err = dht11.read(&temperature, &humidity, NULL)) == SimpleDHTErrSuccess) {
+      lcd.setCursor( 8, 0 );
+      lcd.print((int)humidity);
+      lcd.print("%H");
+    }
     lcd.setCursor( 0, 1 );
-    lcd.print((int)humidity);
-    lcd.print("%H");
+    lcd.print(p+altcor);
+    lcd.print("hPa [");
+    if (trd <= -1.5) {
+      lcd.write((byte)0);
+    }else if (trd > -1.5 && trd < -0.1) {
+      lcd.write((byte)1);
+    }else if (trd >= -0.1 && trd <= 0.1) {
+      lcd.write((byte)2);
+    }else if (trd > 0.1 && trd <1.5) {
+      lcd.write((byte)3);
+    }else if (trd >= 1.5) {
+      lcd.write((byte)4);
+    }
+    //lcd.print(" 3:");
+    if (trd2 <= -1.5) {
+      lcd.write((byte)0);
+    }else if (trd2 > -1.5 && trd2 < -0.1) {
+      lcd.write((byte)1);
+    }else if (trd2 >= -0.1 && trd2 <= 0.1) {
+      lcd.write((byte)2);
+    }else if (trd2 > 0.1 && trd2 <1.5) {
+      lcd.write((byte)3);
+    }else if (trd2 >= 1.5) {
+      lcd.write((byte)4);
+    }
+    lcd.print("]");
+
     //lcd.print(trd2);
     //lcd.setCursor( 8, 1 );
     //lcd.print(trd); 
