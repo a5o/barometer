@@ -2,10 +2,11 @@
 #include <Adafruit_Sensor.h>
 #include "Adafruit_BMP3XX.h"
 //#include <TM1637Display.h>
-#include <LowPower.h>
+//#include <LowPower.h>
 #include <LiquidCrystal_I2C.h>
 #include <SimpleDHT.h>
-
+#include <avr/sleep.h>
+#include <avr/wdt.h>
 
 
 #define DEBUG 1
@@ -16,7 +17,6 @@
 const int wakeUpPin = 2;
 
 int turn = 0;
-int turn_interval = 1;
 bool dispon = false;
 float altcor = 0.125*24;
 float pressure_vals[13];
@@ -92,10 +92,20 @@ SimpleDHT11 dht11(pinDHT11);
   //SEG_A | SEG_D | SEG_E | SEG_F   // C
 //};
 
+// watchdog interrupt
+ISR (WDT_vect) 
+{
+   wdt_disable();  // disable watchdog
+}  // end of WDT_vect
+
 void wakeUp()
 {
-    // Just a handler for the pin interrupt.
-    dispon=true;
+  // cancel sleep as a precaution
+  sleep_disable();
+  // precautionary while we do other stuff
+  detachInterrupt (0);
+  // Just a handler for the pin interrupt.
+  dispon=true;
 }
 
 void update_pressure(float (val)) {
@@ -141,19 +151,17 @@ int float_to_int(float val,int len, int dec){
   return result;
 }
 
-void setup() {
-  //Serial.begin(9600);
-  //pinMode(LED_BUILTIN, OUTPUT);
-  pinMode(wakeUpPin, INPUT_PULLUP); 
-  bmp.begin();
+void setup_bmp(){
+    bmp.begin();
   // Set up oversampling and filter initialization
   bmp.setTemperatureOversampling(BMP3_OVERSAMPLING_8X);
   bmp.setPressureOversampling(BMP3_OVERSAMPLING_4X);
   bmp.setIIRFilterCoeff(BMP3_IIR_FILTER_COEFF_3);
   //bmp.setOutputDataRate(BMP3_ODR_50_HZ);
   bmp.performReading();
-  //display.clear();
-  //display.setBrightness(0);
+}
+
+void setup_lcd(){
   lcd.begin(16, 2); 
   lcd.createChar(0, downdown);
   lcd.createChar(1, down);
@@ -161,13 +169,28 @@ void setup() {
   lcd.createChar(3, up);
   lcd.createChar(4, upup);
   lcd.clear();
-  lcd.setBacklight(LOW);
+  lcd.setBacklight(LOW);  
+}
+
+void setup() {
+  //Serial.begin(9600);
+  //pinMode(LED_BUILTIN, OUTPUT);
+  pinMode(wakeUpPin, INPUT_PULLUP); 
+  setup_bmp();
+  setup_lcd();
+  delay(1000);
+  bmp.performReading();
+  for (int i = 0; i<13; i++) {
+    pressure_vals[i] == bmp.pressure / 100.0;
+  }
+  //display.clear();
+  //display.setBrightness(0);
 }
 
 void loop() {
-  attachInterrupt(0, wakeUp, LOW);
-  LowPower.powerDown(SLEEP_8S, ADC_OFF, BOD_OFF);
-  detachInterrupt(0);
+  //attachInterrupt(0, wakeUp, LOW);
+  //LowPower.powerDown(SLEEP_8S, ADC_OFF, BOD_OFF);
+  //detachInterrupt(0);
   //for (int i = 0;i < 13;i++) {
     //Serial.print(pressure_vals[i]);
     //Serial.print(";");
@@ -244,12 +267,7 @@ void loop() {
     lcd.clear();
     dispon = false;
   }else{
-    if (pressure_vals[0] == 0) {
-      turn_interval = 1;
-    }else{
-      turn_interval=225;
-    }
-    if (turn >= turn_interval) {
+    if (turn >= 225) { //8s x 225 = 30 minutes
       digitalWrite(LED_BUILTIN, HIGH);
       delay(10);
       digitalWrite(LED_BUILTIN, LOW); 
@@ -259,5 +277,34 @@ void loop() {
       turn = 0;
     }
     turn++;
+   
+    // disable ADC
+    ADCSRA = 0;  
+
+    // clear various "reset" flags
+    MCUSR = 0;     
+    // allow changes, disable reset
+    WDTCSR = bit (WDCE) | bit (WDE);
+    // set interrupt mode and an interval 
+    WDTCSR = bit (WDIE) | bit (WDP3) | bit (WDP0);    // set WDIE, and 8 seconds delay
+    wdt_reset();  // pat the dog
+  
+    set_sleep_mode (SLEEP_MODE_PWR_DOWN);  
+    sleep_enable();
+
+    noInterrupts ();           // timed sequence follows
+
+    // will be called when pin D2 goes low  
+    attachInterrupt (0, wakeUp, FALLING);
+    EIFR = bit (INTF0);  // clear flag for interrupt 0
+ 
+    // turn off brown-out enable in software
+    MCUCR = bit (BODS) | bit (BODSE);
+    MCUCR = bit (BODS); 
+    interrupts ();             // guarantees next instruction executed
+    sleep_cpu ();  
+  
+    // cancel sleep as a precaution
+    sleep_disable();    
   }
 }
