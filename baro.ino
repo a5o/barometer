@@ -1,8 +1,6 @@
 #include <Wire.h>
 #include <Adafruit_Sensor.h>
 #include "Adafruit_BMP3XX.h"
-//#include <TM1637Display.h>
-//#include <LowPower.h>
 #include <LiquidCrystal_I2C.h>
 #include <SimpleDHT.h>
 #include <avr/sleep.h>
@@ -11,10 +9,8 @@
 
 #define DEBUG 1
 
-//#define CLK 12
-//#define DIO 11
-
 const int wakeUpPin = 2;
+const int lcdPower = 7;
 
 int turn = 0;
 bool dispon = false;
@@ -23,7 +19,7 @@ float pressure_vals[13];
 
 Adafruit_BMP3XX bmp;
 
-LiquidCrystal_I2C lcd(0x27, 2, 1, 0, 4, 5, 6, 7, 3, POSITIVE); 
+//LiquidCrystal_I2C lcd(0x27, 2, 1, 0, 4, 5, 6, 7, 3, POSITIVE); 
 
 byte upup[] = {
   B00100,
@@ -83,14 +79,7 @@ byte downdown[] = {
 int pinDHT11 = 4;
 SimpleDHT11 dht11(pinDHT11);
 
-// Create display object of type TM1637Display:
-//TM1637Display display = TM1637Display(CLK, DIO);
-
-// Create degree Celsius symbol:
-//const uint8_t celsius[] = {
-//  SEG_A | SEG_B | SEG_F | SEG_G//,  // Circle
-  //SEG_A | SEG_D | SEG_E | SEG_F   // C
-//};
+LiquidCrystal_I2C lcd(0x27, 2, 1, 0, 4, 5, 6, 7, 3, POSITIVE); 
 
 // watchdog interrupt
 ISR (WDT_vect) 
@@ -152,12 +141,14 @@ int float_to_int(float val,int len, int dec){
 }
 
 void setup_bmp(){
-    bmp.begin();
+  bmp.begin();
   // Set up oversampling and filter initialization
   bmp.setTemperatureOversampling(BMP3_OVERSAMPLING_8X);
   bmp.setPressureOversampling(BMP3_OVERSAMPLING_4X);
   bmp.setIIRFilterCoeff(BMP3_IIR_FILTER_COEFF_3);
   //bmp.setOutputDataRate(BMP3_ODR_50_HZ);
+  bmp.performReading();
+  delay(200);
   bmp.performReading();
 }
 
@@ -169,116 +160,11 @@ void setup_lcd(){
   lcd.createChar(3, up);
   lcd.createChar(4, upup);
   lcd.clear();
-  lcd.setBacklight(LOW);  
+  //lcd.setBacklight(LOW); 
 }
 
-void setup() {
-  //Serial.begin(9600);
-  //pinMode(LED_BUILTIN, OUTPUT);
-  pinMode(wakeUpPin, INPUT_PULLUP); 
-  setup_bmp();
-  setup_lcd();
-  delay(1000);
-  bmp.performReading();
-  for (int i = 0; i<13; i++) {
-    pressure_vals[i] == bmp.pressure / 100.0;
-  }
-  //display.clear();
-  //display.setBrightness(0);
-}
-
-void loop() {
-  //attachInterrupt(0, wakeUp, LOW);
-  //LowPower.powerDown(SLEEP_8S, ADC_OFF, BOD_OFF);
-  //detachInterrupt(0);
-  //for (int i = 0;i < 13;i++) {
-    //Serial.print(pressure_vals[i]);
-    //Serial.print(";");
-  //}
-  //Serial.println();
-  //Serial.print(trd);
-  if (dispon == true) {
-    bmp.performReading();
-    float t = bmp.temperature;
-    float p = bmp.pressure / 100.0;
-    float trd = get_trend(0);
-    float trd2 = get_trend(6);
-    //int tint = float_to_int(t,3,1);
-    byte temperature = 0;
-    byte humidity = 0;
-    int err = SimpleDHTErrSuccess;
-    lcd.setBacklight(HIGH);
-    lcd.clear();
-    lcd.setCursor(0, 0);
-    lcd.print(t);
-    lcd.print("\337C");
-    if ((err = dht11.read(&temperature, &humidity, NULL)) == SimpleDHTErrSuccess) {
-      lcd.setCursor( 8, 0 );
-      lcd.print((int)humidity);
-      lcd.print("%H");
-    }
-    lcd.setCursor( 0, 1 );
-    lcd.print(p+altcor);
-    lcd.print("hPa [");
-    if (trd <= -1.5) {
-      lcd.write((byte)0);
-    }else if (trd > -1.5 && trd < -0.1) {
-      lcd.write((byte)1);
-    }else if (trd >= -0.1 && trd <= 0.1) {
-      lcd.write((byte)2);
-    }else if (trd > 0.1 && trd <1.5) {
-      lcd.write((byte)3);
-    }else if (trd >= 1.5) {
-      lcd.write((byte)4);
-    }
-    //lcd.print(" 3:");
-    if (trd2 <= -1.5) {
-      lcd.write((byte)0);
-    }else if (trd2 > -1.5 && trd2 < -0.1) {
-      lcd.write((byte)1);
-    }else if (trd2 >= -0.1 && trd2 <= 0.1) {
-      lcd.write((byte)2);
-    }else if (trd2 > 0.1 && trd2 <1.5) {
-      lcd.write((byte)3);
-    }else if (trd2 >= 1.5) {
-      lcd.write((byte)4);
-    }
-    lcd.print("]");
-
-    //lcd.print(trd2);
-    //lcd.setCursor( 8, 1 );
-    //lcd.print(trd); 
-    //display.showNumberDecEx(tint, 0b11100000, true, 3, 0);
-    //display.setSegments(celsius, 1, 3);
-    //delay(2000);
-    //display.showNumberDec(round(p+altcor));
-    //delay(2000);
-    //if (trd > -10 && trd < 10) {
-    //  int trdint = float_to_int(trd,3,2);
-    //  display.clear();
-    //  display.showNumberDecEx(trdint, 0b11100000, true, 3, 1);
-    //}else{
-      //display.clear();
-      //display.showNumberDec(round(trd));
-    //}
-    delay(5000);
-    //display.clear();
-    lcd.setBacklight(LOW);
-    lcd.clear();
-    dispon = false;
-  }else{
-    if (turn >= 225) { //8s x 225 = 30 minutes
-      digitalWrite(LED_BUILTIN, HIGH);
-      delay(10);
-      digitalWrite(LED_BUILTIN, LOW); 
-      bmp.performReading();
-      float p = bmp.pressure / 100.0;
-      update_pressure(p+altcor);
-      turn = 0;
-    }
-    turn++;
-   
-    // disable ADC
+void watchdogEnable() {
+      // disable ADC
     ADCSRA = 0;  
 
     // clear various "reset" flags
@@ -306,5 +192,88 @@ void loop() {
   
     // cancel sleep as a precaution
     sleep_disable();    
+
+}
+
+void setup() {
+  pinMode(wakeUpPin, INPUT_PULLUP); 
+  pinMode(lcdPower, OUTPUT);
+  setup_bmp();
+  for (int i = 0; i<13; i++) {
+    pressure_vals[i] == bmp.pressure / 100.0;
   }
+}
+
+void loop() {
+  if (dispon == true) {
+    bmp.performReading();
+    float t = bmp.temperature;
+    float p = bmp.pressure / 100.0;
+    float trd = get_trend(0);
+    float trd2 = get_trend(6);
+    //int tint = float_to_int(t,3,1);
+    byte temperature = 0;
+    byte humidity = 0;
+    int err = SimpleDHTErrSuccess;
+    digitalWrite(lcdPower, HIGH);
+    //Wire.begin();
+    delay(100);
+    setup_lcd();
+    //lcd.setBacklight(HIGH);
+    lcd.clear();
+    lcd.setCursor(0, 0);
+    lcd.print(t);
+    lcd.print("\337C");
+    if ((err = dht11.read(&temperature, &humidity, NULL)) == SimpleDHTErrSuccess) {
+      lcd.setCursor( 8, 0 );
+      lcd.print((int)humidity);
+      lcd.print("%H");
+    }
+    lcd.setCursor( 0, 1 );
+    lcd.print(p+altcor);
+    lcd.print("hPa [");
+    if (trd <= -1.5) {
+      lcd.write((byte)0);
+    }else if (trd > -1.5 && trd < -0.1) {
+      lcd.write((byte)1);
+    }else if (trd >= -0.1 && trd <= 0.1) {
+      lcd.write((byte)2);
+    }else if (trd > 0.1 && trd <1.5) {
+      lcd.write((byte)3);
+    }else if (trd >= 1.5) {
+      lcd.write((byte)4);
+    }
+    if (trd2 <= -1.5) {
+      lcd.write((byte)0);
+    }else if (trd2 > -1.5 && trd2 < -0.1) {
+      lcd.write((byte)1);
+    }else if (trd2 >= -0.1 && trd2 <= 0.1) {
+      lcd.write((byte)2);
+    }else if (trd2 > 0.1 && trd2 <1.5) {
+      lcd.write((byte)3);
+    }else if (trd2 >= 1.5) {
+      lcd.write((byte)4);
+    }
+    lcd.print("]");
+    delay(8000);
+    digitalWrite(lcdPower, LOW);
+    // turn off I2C
+    //TWCR &= ~(bit(TWEN) | bit(TWIE) | bit(TWEA));
+
+    // turn off I2C pull-ups
+    //digitalWrite (A4, LOW);
+    //digitalWrite (A5, LOW);
+    //lcd.setBacklight(LOW);
+    //lcd.clear();
+    dispon = false;
+  }else{
+    if (turn >= 225) { //8s x 225 = 30 minutes
+      bmp.performReading();
+      float p = bmp.pressure / 100.0;
+      update_pressure(p+altcor);
+      turn = 0;
+    }
+    turn++;
+  }  
+  watchdogEnable();
 }
