@@ -12,6 +12,9 @@
 const int wakeUpPin = 2;
 const int lcdPower = 7;
 const int bmpPower = 8;
+const byte LED = 3;
+
+const long InternalReferenceVoltage = 1062;  // Adjust this value to your board's specific internal BG voltage
 
 int turn = 0;
 bool dispon = false;
@@ -138,6 +141,36 @@ int float_to_int(float val,int len, int dec){
   int result = vs.toInt();
   return result;
 }
+
+// Code courtesy of "Coding Badly" and "Retrolefty" from the Arduino forum
+// results are Vcc * 100
+// So for example, 5V would be 500.
+int getBandgap () 
+  {
+  // REFS0 : Selects AVcc external reference
+  // MUX3 MUX2 MUX1 : Selects 1.1V (VBG)  
+   ADMUX = bit (REFS0) | bit (MUX3) | bit (MUX2) | bit (MUX1);
+   ADCSRA |= bit( ADSC );  // start conversion
+   while (ADCSRA & bit (ADSC))
+     { }  // wait for conversion to complete
+   int results = (((InternalReferenceVoltage * 1024) / ADC) + 5) / 10; 
+   return results;
+  } // end of getBandgap
+
+void flashBattery ()
+  {
+  pinMode (LED, OUTPUT);
+  for (byte i = 0; i < 10; i++)
+    {
+    digitalWrite (LED, HIGH);
+    delay (50);
+    digitalWrite (LED, LOW);
+    delay (50);
+    }
+    
+  pinMode (LED, INPUT);
+    
+  }  // end of flash
 
 void setup_bmp(){
   bmp.begin();
@@ -292,5 +325,8 @@ void loop() {
     }
     turn++;
   }  
+  if (getBandgap() < 315) { // If voltage below 3 volts blink led
+    flashBattery();
+  }
   watchdogEnable();
 }
