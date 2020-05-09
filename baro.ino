@@ -130,17 +130,6 @@ float get_trend (int start){
   return c-p;
 }
 
-int float_to_int(float val,int len, int dec){
-  char v_s[len+1];
-  dtostrf(val,len,dec,v_s);
-  char delim[] = ".";
-  char *vi = strtok(v_s,delim);
-  char *vr = strtok(NULL,delim);
-  String vs = String(vi);
-  vs.concat(String(vr));
-  int result = vs.toInt();
-  return result;
-}
 
 // Code courtesy of "Coding Badly" and "Retrolefty" from the Arduino forum
 // results are Vcc * 100
