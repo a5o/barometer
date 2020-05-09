@@ -313,7 +313,8 @@ void loop() {
       digitalWrite (A5, LOW);
     }
     turn++;
-  }  
+  } 
+  getBandgap(); 
   if (getBandgap() < 315) { // If voltage below 3 volts blink led
     flashBattery();
   }
