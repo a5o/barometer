@@ -11,7 +11,7 @@
 
 const int wakeUpPin = 2;
 const int lcdPower = 7;
-const int bmpPower = 8;
+//const int bmpPower = 8;
 const byte LED = 3;
 
 const long InternalReferenceVoltage = 1062;  // Adjust this value to your board's specific internal BG voltage
@@ -218,7 +218,7 @@ void watchdogEnable() {
 void setup() {
   pinMode(wakeUpPin, INPUT_PULLUP); 
   pinMode(lcdPower, OUTPUT);
-  pinMode(bmpPower, OUTPUT);
+  //pinMode(bmpPower, OUTPUT);
   
   // turn off I2C
   TWCR &= ~(bit(TWEN) | bit(TWIE) | bit(TWEA));
@@ -235,7 +235,7 @@ void setup() {
 void loop() {
   if (dispon == true) {
     Wire.begin();
-    digitalWrite(bmpPower, HIGH);
+    //digitalWrite(bmpPower, HIGH);
     digitalWrite(lcdPower, HIGH);
     delay(200);
     setup_bmp();
@@ -285,7 +285,7 @@ void loop() {
     lcd.print("]");
     delay(8000);
     digitalWrite(lcdPower, LOW);
-    digitalWrite(bmpPower, LOW);
+    //digitalWrite(bmpPower, LOW);
     // turn off I2C
     TWCR &= ~(bit(TWEN) | bit(TWIE) | bit(TWEA));
 
@@ -296,7 +296,7 @@ void loop() {
   }else{
     if (turn >= 225) { //8s x 225 = 30 minutes
      Wire.begin();
-      digitalWrite(bmpPower, HIGH);
+      //digitalWrite(bmpPower, HIGH);
       digitalWrite(lcdPower, HIGH);
       delay(200);
       setup_bmp();
@@ -305,7 +305,7 @@ void loop() {
       turn = 0;
       delay(500);
       digitalWrite(lcdPower, LOW);
-      digitalWrite(bmpPower, LOW);
+      //digitalWrite(bmpPower, LOW);
       // turn off I2C
       TWCR &= ~(bit(TWEN) | bit(TWIE) | bit(TWEA));
       // turn off I2C pull-ups
