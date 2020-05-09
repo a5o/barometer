@@ -11,6 +11,7 @@
 
 const int wakeUpPin = 2;
 const int lcdPower = 7;
+const int bmpPower = 8;
 
 int turn = 0;
 bool dispon = false;
@@ -18,8 +19,6 @@ float altcor = 0.125*24;
 float pressure_vals[13];
 
 Adafruit_BMP3XX bmp;
-
-//LiquidCrystal_I2C lcd(0x27, 2, 1, 0, 4, 5, 6, 7, 3, POSITIVE); 
 
 byte upup[] = {
   B00100,
@@ -159,8 +158,7 @@ void setup_lcd(){
   lcd.createChar(2, equal);
   lcd.createChar(3, up);
   lcd.createChar(4, upup);
-  lcd.clear();
-  //lcd.setBacklight(LOW); 
+  lcd.clear(); 
 }
 
 void watchdogEnable() {
@@ -198,7 +196,15 @@ void watchdogEnable() {
 void setup() {
   pinMode(wakeUpPin, INPUT_PULLUP); 
   pinMode(lcdPower, OUTPUT);
-  setup_bmp();
+  pinMode(bmpPower, OUTPUT);
+  
+  // turn off I2C
+  TWCR &= ~(bit(TWEN) | bit(TWIE) | bit(TWEA));
+
+  // turn off I2C pull-ups
+  digitalWrite (A4, LOW);
+  digitalWrite (A5, LOW);
+  
   for (int i = 0; i<13; i++) {
     pressure_vals[i] == bmp.pressure / 100.0;
   }
@@ -206,7 +212,12 @@ void setup() {
 
 void loop() {
   if (dispon == true) {
-    bmp.performReading();
+    Wire.begin();
+    digitalWrite(bmpPower, HIGH);
+    digitalWrite(lcdPower, HIGH);
+    delay(200);
+    setup_bmp();
+    setup_lcd();
     float t = bmp.temperature;
     float p = bmp.pressure / 100.0;
     float trd = get_trend(0);
@@ -215,11 +226,6 @@ void loop() {
     byte temperature = 0;
     byte humidity = 0;
     int err = SimpleDHTErrSuccess;
-    digitalWrite(lcdPower, HIGH);
-    //Wire.begin();
-    delay(100);
-    setup_lcd();
-    //lcd.setBacklight(HIGH);
     lcd.clear();
     lcd.setCursor(0, 0);
     lcd.print(t);
@@ -257,21 +263,32 @@ void loop() {
     lcd.print("]");
     delay(8000);
     digitalWrite(lcdPower, LOW);
+    digitalWrite(bmpPower, LOW);
     // turn off I2C
-    //TWCR &= ~(bit(TWEN) | bit(TWIE) | bit(TWEA));
+    TWCR &= ~(bit(TWEN) | bit(TWIE) | bit(TWEA));
 
     // turn off I2C pull-ups
-    //digitalWrite (A4, LOW);
-    //digitalWrite (A5, LOW);
-    //lcd.setBacklight(LOW);
-    //lcd.clear();
+    digitalWrite (A4, LOW);
+    digitalWrite (A5, LOW);
     dispon = false;
   }else{
     if (turn >= 225) { //8s x 225 = 30 minutes
-      bmp.performReading();
+     Wire.begin();
+      digitalWrite(bmpPower, HIGH);
+      digitalWrite(lcdPower, HIGH);
+      delay(200);
+      setup_bmp();
       float p = bmp.pressure / 100.0;
       update_pressure(p+altcor);
       turn = 0;
+      delay(500);
+      digitalWrite(lcdPower, LOW);
+      digitalWrite(bmpPower, LOW);
+      // turn off I2C
+      TWCR &= ~(bit(TWEN) | bit(TWIE) | bit(TWEA));
+      // turn off I2C pull-ups
+      digitalWrite (A4, LOW);
+      digitalWrite (A5, LOW);
     }
     turn++;
   }  
