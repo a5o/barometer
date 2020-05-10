@@ -5,6 +5,7 @@
 #include <SimpleDHT.h>
 #include <avr/sleep.h>
 #include <avr/wdt.h>
+#include <EEPROM.h>
 
 
 #define DEBUG 1
@@ -24,7 +25,7 @@ const long InternalReferenceVoltage = 1062;  // Adjust this value to your board'
 int turn = 0;
 bool dispon = false;
 bool confdisplay = false;
-float altcor = 0.125*24;
+float altcor;
 float pressure_vals[13];
 
 Adafruit_BMP3XX bmp;
@@ -87,6 +88,31 @@ byte downdown[] = {
 SimpleDHT11 dht11(pinDHT11);
 
 LiquidCrystal_I2C lcd(0x27, 2, 1, 0, 4, 5, 6, 7, 3, POSITIVE); 
+
+
+void from_eeprom (void *ptr,unsigned char dim,unsigned char start_position)
+{
+ unsigned char k,mom;
+ for (k=0;k<dim;k++)
+ {
+ mom = EEPROM.read(start_position+k);
+ ((unsigned char*) ptr)[k]=mom;
+ }    
+ 
+ return;
+}
+
+void to_eeprom (void *ptr,unsigned char dim,unsigned char start_position)
+{
+ unsigned char k,mom;
+ for (k=0;k<dim;k++)
+ {
+ mom = ((unsigned char*) ptr)[k];
+ EEPROM.write(start_position+k,mom);
+ }    
+ 
+ return;
+}
 
 // watchdog interrupt
 ISR (WDT_vect) 
@@ -222,7 +248,7 @@ void watchdogEnable() {
     attachInterrupt (1, wakeUpConf, FALLING);
     
     EIFR = bit (INTF0);  // clear flag for interrupt 0
-    EIFR = bit (INTF1);
+    EIFR = bit (INTF1);  // clear flag for interrupt 1
     
     // turn off brown-out enable in software
     MCUCR = bit (BODS) | bit (BODSE);
@@ -236,15 +262,22 @@ void watchdogEnable() {
 }
 
 void configure() {
+  float newaltcor;
+  newaltcor = altcor;
   conftimer = millis();
   lcd.clear();
   lcd.setCursor(0, 0);
   lcd.print("Correction:"); 
   lcd.setCursor( 0, 1 );  
-  lcd.print(altcor);
+  lcd.print(newaltcor);
   while (true) {    
     long unsigned current_time = millis();
     if ((current_time - conftimer) > 5000) {
+      if (newaltcor != altcor) {
+        altcor = newaltcor;
+        Serial.println(altcor);
+        to_eeprom(&altcor,4,0x00);
+      }
       return;
     }
     if ((current_time - conftimer) > 250) {
@@ -252,23 +285,23 @@ void configure() {
       int readminus = digitalRead(minusPin);
       //int readesc = digitalRead(wakeUpPinConf);
       if (readplus == LOW) {
-        altcor += 0.125;
+        newaltcor += 0.125;
         lcd.clear();
         lcd.setCursor(0, 0);
         lcd.print("Correction:"); 
         lcd.setCursor( 0, 1 );  
-        lcd.print(altcor);
+        lcd.print(newaltcor);
         conftimer = millis();
       } else if (readminus == LOW) {
-        altcor -= 0.125;
-        if (altcor < 0) {
-          altcor = 0;
+        newaltcor -= 0.125;
+        if (newaltcor < 0) {
+          newaltcor = 0;
         }
         lcd.clear();
         lcd.setCursor(0, 0);
         lcd.print("Correction:"); 
         lcd.setCursor( 0, 1 );  
-        lcd.print(altcor);
+        lcd.print(newaltcor);
         conftimer = millis();
       }
     }
@@ -276,20 +309,26 @@ void configure() {
   }
 }
 
+void load_config() {
+  
+}
+
 void setup() {
+  Serial.begin(9600);
   pinMode(wakeUpPin, INPUT_PULLUP); 
   pinMode(wakeUpPinConf, INPUT_PULLUP);
   pinMode(lcdPower, OUTPUT);
   pinMode(plusPin, INPUT_PULLUP);
   pinMode(minusPin, INPUT_PULLUP);
-  
+
   // turn off I2C
   TWCR &= ~(bit(TWEN) | bit(TWIE) | bit(TWEA));
 
   // turn off I2C pull-ups
   digitalWrite (A4, LOW);
   digitalWrite (A5, LOW);
-  
+
+  from_eeprom (&altcor, 4, 0x00);
   for (int i = 0; i<13; i++) {
     pressure_vals[i] == bmp.pressure / 100.0;
   }
