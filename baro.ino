@@ -10,14 +10,20 @@
 #define DEBUG 1
 
 const int wakeUpPin = 2;
-const int lcdPower = 7;
+const int wakeUpPinConf = 3;
+const int lcdPower = 9;
+const int plusPin = 5;
+const int minusPin = 6;
 //const int bmpPower = 8;
-const byte LED = 3;
+const byte LED = 4;
+int pinDHT11 = 8;
+long unsigned conftimer = millis();
 
 const long InternalReferenceVoltage = 1062;  // Adjust this value to your board's specific internal BG voltage
 
 int turn = 0;
 bool dispon = false;
+bool confdisplay = false;
 float altcor = 0.125*24;
 float pressure_vals[13];
 
@@ -78,7 +84,6 @@ byte downdown[] = {
   B00100
 };
  
-int pinDHT11 = 4;
 SimpleDHT11 dht11(pinDHT11);
 
 LiquidCrystal_I2C lcd(0x27, 2, 1, 0, 4, 5, 6, 7, 3, POSITIVE); 
@@ -95,8 +100,20 @@ void wakeUp()
   sleep_disable();
   // precautionary while we do other stuff
   detachInterrupt (0);
+  detachInterrupt (1);
   // Just a handler for the pin interrupt.
   dispon=true;
+}
+
+void wakeUpConf()
+{
+  // cancel sleep as a precaution
+  sleep_disable();
+  // precautionary while we do other stuff
+  detachInterrupt (0);
+  detachInterrupt (1);
+  // Just a handler for the pin interrupt.
+  confdisplay=true;
 }
 
 void update_pressure(float (val)) {
@@ -202,8 +219,11 @@ void watchdogEnable() {
 
     // will be called when pin D2 goes low  
     attachInterrupt (0, wakeUp, FALLING);
+    attachInterrupt (1, wakeUpConf, FALLING);
+    
     EIFR = bit (INTF0);  // clear flag for interrupt 0
- 
+    EIFR = bit (INTF1);
+    
     // turn off brown-out enable in software
     MCUCR = bit (BODS) | bit (BODSE);
     MCUCR = bit (BODS); 
@@ -215,10 +235,53 @@ void watchdogEnable() {
 
 }
 
+void configure() {
+  conftimer = millis();
+  lcd.clear();
+  lcd.setCursor(0, 0);
+  lcd.print("Correction:"); 
+  lcd.setCursor( 0, 1 );  
+  lcd.print(altcor);
+  while (true) {    
+    long unsigned current_time = millis();
+    if ((current_time - conftimer) > 5000) {
+      return;
+    }
+    if ((current_time - conftimer) > 250) {
+      int readplus = digitalRead(plusPin);
+      int readminus = digitalRead(minusPin);
+      //int readesc = digitalRead(wakeUpPinConf);
+      if (readplus == LOW) {
+        altcor += 0.125;
+        lcd.clear();
+        lcd.setCursor(0, 0);
+        lcd.print("Correction:"); 
+        lcd.setCursor( 0, 1 );  
+        lcd.print(altcor);
+        conftimer = millis();
+      } else if (readminus == LOW) {
+        altcor -= 0.125;
+        if (altcor < 0) {
+          altcor = 0;
+        }
+        lcd.clear();
+        lcd.setCursor(0, 0);
+        lcd.print("Correction:"); 
+        lcd.setCursor( 0, 1 );  
+        lcd.print(altcor);
+        conftimer = millis();
+      }
+    }
+  //delay(1000);
+  }
+}
+
 void setup() {
   pinMode(wakeUpPin, INPUT_PULLUP); 
+  pinMode(wakeUpPinConf, INPUT_PULLUP);
   pinMode(lcdPower, OUTPUT);
-  //pinMode(bmpPower, OUTPUT);
+  pinMode(plusPin, INPUT_PULLUP);
+  pinMode(minusPin, INPUT_PULLUP);
   
   // turn off I2C
   TWCR &= ~(bit(TWEN) | bit(TWIE) | bit(TWEA));
@@ -256,7 +319,7 @@ void loop() {
       lcd.setCursor( 8, 0 );
       lcd.print((int)humidity);
       lcd.print("%H");
-    }
+      }
     lcd.setCursor( 0, 1 );
     lcd.print(p+altcor);
     lcd.print("hPa [");
@@ -293,6 +356,23 @@ void loop() {
     digitalWrite (A4, LOW);
     digitalWrite (A5, LOW);
     dispon = false;
+  }else if (confdisplay == true) {
+    Wire.begin();
+    //digitalWrite(bmpPower, HIGH);
+    digitalWrite(lcdPower, HIGH);
+    delay(200);
+    setup_lcd(); 
+    configure();
+    //delay(8000);
+    digitalWrite(lcdPower, LOW);
+    //digitalWrite(bmpPower, LOW);
+    // turn off I2C
+    TWCR &= ~(bit(TWEN) | bit(TWIE) | bit(TWEA));
+
+    // turn off I2C pull-ups
+    digitalWrite (A4, LOW);
+    digitalWrite (A5, LOW);
+    confdisplay = false;
   }else{
     if (turn >= 225) { //8s x 225 = 30 minutes
      Wire.begin();
@@ -315,7 +395,7 @@ void loop() {
     turn++;
   } 
   getBandgap(); 
-  if (getBandgap() < 315) { // If voltage below 3 volts blink led
+  if (getBandgap() < 310) { // If voltage below 3 volts blink led
     flashBattery();
   }
   watchdogEnable();
