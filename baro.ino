@@ -173,6 +173,38 @@ float get_trend (int start){
   return c-p;
 }
 
+int get_forecast() {
+  float p = bmp.pressure/100.00;
+  int result = -1;
+  update_pressure(p);
+  float t = get_trend();
+  if (p < 1009.00) {
+    if (t >= -0.2) {
+      result = 2; //clearing or cooler weather;
+    }else if (t >= -1.50 && t < -0.2) {
+      result = 1; //rain
+    }else if (t < 1.5) {
+      result = 0; //storm
+    }
+  }else if (p >= 1009.00 && p <= 1022.00){
+    if (t >= -1.50 && t <= 1.50) {
+      result = 3; //stable
+    }else if (t > 1.50) {
+      result = 4; //clearing
+    }else if (t < -1.50) {
+      result = 1; //rain
+    }
+  }else if (p > 1022.00){
+    if (t <-1.50) {
+      result = 5; //change
+    }else if (t >= -1.50 && t < 0) {
+      result = 6; //fair weather
+    }else if (t >= 0) {
+      result = 7; //dry weather
+    }
+  }
+  return result;
+}
 
 // Code courtesy of "Coding Badly" and "Retrolefty" from the Arduino forum
 // results are Vcc * 100
