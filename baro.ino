@@ -275,7 +275,6 @@ void configure() {
     if ((current_time - conftimer) > 5000) {
       if (newaltcor != altcor) {
         altcor = newaltcor;
-        Serial.println(altcor);
         to_eeprom(&altcor,4,0x00);
       }
       return;
@@ -314,13 +313,12 @@ void load_config() {
 }
 
 void setup() {
-  Serial.begin(9600);
   pinMode(wakeUpPin, INPUT_PULLUP); 
   pinMode(wakeUpPinConf, INPUT_PULLUP);
   pinMode(lcdPower, OUTPUT);
   pinMode(plusPin, INPUT_PULLUP);
   pinMode(minusPin, INPUT_PULLUP);
-
+  dht11.setPinInputMode(INPUT_PULLUP);
   // turn off I2C
   TWCR &= ~(bit(TWEN) | bit(TWIE) | bit(TWEA));
 
