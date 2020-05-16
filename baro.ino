@@ -173,11 +173,9 @@ float get_trend (int start){
   return c-p;
 }
 
-String get_forecast() {
+String get_forecast(float t) {
   float p = bmp.pressure/100.00;
-  update_pressure(p);
   String result;
-  float t = get_trend(6);
   if (p < 1009.00) {
     if (t >= -0.2) {
       result = "cooler"; //clearing or cooler weather;
@@ -415,7 +413,7 @@ void loop() {
       lcd.write((byte)4);
     }
     lcd.print(" ");
-    String forecast = get_forecast();
+    String forecast = get_forecast(trd2);
     lcd.print(forecast);
     delay(8000);
     digitalWrite(lcdPower, LOW);
