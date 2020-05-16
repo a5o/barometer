@@ -173,34 +173,34 @@ float get_trend (int start){
   return c-p;
 }
 
-int get_forecast() {
+String get_forecast() {
   float p = bmp.pressure/100.00;
-  int result = -1;
   update_pressure(p);
-  float t = get_trend();
+  String result;
+  float t = get_trend(6);
   if (p < 1009.00) {
     if (t >= -0.2) {
-      result = 2; //clearing or cooler weather;
+      result = "cooler"; //clearing or cooler weather;
     }else if (t >= -1.50 && t < -0.2) {
-      result = 1; //rain
+      result = "rain"; //rain
     }else if (t < 1.5) {
-      result = 0; //storm
+      result = "storm"; //storm
     }
   }else if (p >= 1009.00 && p <= 1022.00){
     if (t >= -1.50 && t <= 1.50) {
-      result = 3; //stable
+      result = "stable"; //stable
     }else if (t > 1.50) {
-      result = 4; //clearing
+      result = "clearng"; //clearing
     }else if (t < -1.50) {
-      result = 1; //rain
+      result = "rain"; //rain
     }
   }else if (p > 1022.00){
     if (t <-1.50) {
-      result = 5; //change
+      result = "change"; //change
     }else if (t >= -1.50 && t < 0) {
-      result = 6; //fair weather
+      result = "fair"; //fair weather
     }else if (t >= 0) {
-      result = 7; //dry weather
+      result = "dry"; //dry weather
     }
   }
   return result;
@@ -350,7 +350,7 @@ void setup() {
   pinMode(lcdPower, OUTPUT);
   pinMode(plusPin, INPUT_PULLUP);
   pinMode(minusPin, INPUT_PULLUP);
-  dht11.setPinInputMode(INPUT_PULLUP);
+  //dht11.setPinInputMode(INPUT_PULLUP); //pullup already included in sensor
   // turn off I2C
   TWCR &= ~(bit(TWEN) | bit(TWIE) | bit(TWEA));
 
@@ -390,8 +390,8 @@ void loop() {
       lcd.print("%H");
       }
     lcd.setCursor( 0, 1 );
-    lcd.print(p+altcor);
-    lcd.print("hPa [");
+    lcd.print(round(p+altcor));
+    lcd.print("h ");
     if (trd <= -1.5) {
       lcd.write((byte)0);
     }else if (trd > -1.5 && trd < -0.1) {
@@ -414,7 +414,9 @@ void loop() {
     }else if (trd2 >= 1.5) {
       lcd.write((byte)4);
     }
-    lcd.print("]");
+    lcd.print(" ");
+    String forecast = get_forecast();
+    lcd.print(forecast);
     delay(8000);
     digitalWrite(lcdPower, LOW);
     //digitalWrite(bmpPower, LOW);
