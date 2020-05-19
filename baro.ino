@@ -177,9 +177,9 @@ String get_forecast(float t) {
   float p = bmp.pressure/100.00;
   String result;
   if (p < 1009.00) {
-    if (t >= -0.2) {
+    if (t >= 0.0) {
       result = "cooler"; //clearing or cooler weather;
-    }else if (t >= -1.50 && t < -0.2) {
+    }else if (t >= -1.50 && t < 0.0) {
       result = "rain"; //rain
     }else if (t < 1.5) {
       result = "storm"; //storm
