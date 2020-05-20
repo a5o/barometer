@@ -173,8 +173,7 @@ float get_trend (int start){
   return c-p;
 }
 
-String get_forecast(float t) {
-  float p = bmp.pressure/100.00;
+String get_forecast(float t, float p) {
   String result;
   if (p < 1009.00) {
     if (t >= 0.0) {
@@ -297,7 +296,7 @@ void configure() {
   conftimer = millis();
   lcd.clear();
   lcd.setCursor(0, 0);
-  lcd.print("Correction:"); 
+  lcd.print("Pressure corr."); 
   lcd.setCursor( 0, 1 );  
   lcd.print(newaltcor);
   while (true) {    
@@ -307,6 +306,13 @@ void configure() {
         altcor = newaltcor;
         to_eeprom(&altcor,4,0x00);
       }
+      getBandgap();
+      lcd.clear();
+      lcd.setCursor(0, 0);
+      lcd.print("Battery level");
+      lcd.setCursor(0, 1);
+      lcd.print(getBandgap());
+      delay(3000);
       return;
     }
     if ((current_time - conftimer) > 250) {
@@ -317,7 +323,7 @@ void configure() {
         newaltcor += 0.125;
         lcd.clear();
         lcd.setCursor(0, 0);
-        lcd.print("Correction:"); 
+        lcd.print("Pressure corr."); 
         lcd.setCursor( 0, 1 );  
         lcd.print(newaltcor);
         conftimer = millis();
@@ -328,7 +334,7 @@ void configure() {
         }
         lcd.clear();
         lcd.setCursor(0, 0);
-        lcd.print("Correction:"); 
+        lcd.print("Pressure corr."); 
         lcd.setCursor( 0, 1 );  
         lcd.print(newaltcor);
         conftimer = millis();
@@ -413,7 +419,7 @@ void loop() {
       lcd.write((byte)4);
     }
     lcd.print(" ");
-    String forecast = get_forecast(trd2);
+    String forecast = get_forecast(trd2, p+altcor);
     lcd.print(forecast);
     delay(8000);
     digitalWrite(lcdPower, LOW);
