@@ -84,11 +84,45 @@ byte downdown[] = {
   B01110,
   B00100
 };
+
+byte bat1[] = {
+  B00111,
+  B01000,
+  B10011,
+  B10111,
+  B10111,
+  B10011,
+  B01000,
+  B00111
+};
+
+
+byte bat2[] = {
+  B11111,
+  B00000,
+  B11111,
+  B11111,
+  B11111,
+  B11111,
+  B00000,
+  B11111
+};
+
+byte bat3[] = {
+  B11100,
+  B00010,
+  B11001,
+  B11101,
+  B11101,
+  B11001,
+  B00010,
+  B11100
+};
+
  
 SimpleDHT11 dht11(pinDHT11);
 
 LiquidCrystal_I2C lcd(0x27, 2, 1, 0, 4, 5, 6, 7, 3, POSITIVE); 
-
 
 void from_eeprom (void *ptr,unsigned char dim,unsigned char start_position)
 {
@@ -252,7 +286,24 @@ void setup_lcd(){
   lcd.createChar(2, equal);
   lcd.createChar(3, up);
   lcd.createChar(4, upup);
+  lcd.createChar(5, bat1);
+  lcd.createChar(6, bat2);
+  lcd.createChar(7, bat3);
   lcd.clear(); 
+}
+
+void battery_sym() {
+  getBandgap();
+  int b = getBandgap();
+  if (b > 320) {
+    lcd.write((byte)5);
+  }
+  if (b > 380) {
+    lcd.write((byte)6);
+  } 
+  if (b > 430) {
+    lcd.write((byte)7);
+  }
 }
 
 void watchdogEnable() {
@@ -306,13 +357,13 @@ void configure() {
         altcor = newaltcor;
         to_eeprom(&altcor,4,0x00);
       }
-      getBandgap();
-      lcd.clear();
-      lcd.setCursor(0, 0);
-      lcd.print("Battery level");
-      lcd.setCursor(0, 1);
-      lcd.print(getBandgap());
-      delay(3000);
+//      getBandgap();
+//      lcd.clear();
+//      lcd.setCursor(0, 0);
+//      lcd.print("Battery level");
+//      lcd.setCursor(0, 1);
+//      lcd.print(getBandgap());
+//      delay(3000);
       return;
     }
     if ((current_time - conftimer) > 250) {
@@ -391,8 +442,9 @@ void loop() {
     if ((err = dht11.read(&temperature, &humidity, NULL)) == SimpleDHTErrSuccess) {
       lcd.setCursor( 8, 0 );
       lcd.print((int)humidity);
-      lcd.print("%H");
+      lcd.print("%H ");
       }
+    battery_sym();
     lcd.setCursor( 0, 1 );
     lcd.print(round(p+altcor));
     lcd.print("h ");
