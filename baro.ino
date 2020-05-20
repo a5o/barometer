@@ -295,13 +295,13 @@ void setup_lcd(){
 void battery_sym() {
   getBandgap();
   int b = getBandgap();
-  if (b > 320) {
+  if (b > 310) {
     lcd.write((byte)5);
   }
-  if (b > 380) {
+  if (b > 350) {
     lcd.write((byte)6);
   } 
-  if (b > 430) {
+  if (b > 400) {
     lcd.write((byte)7);
   }
 }
