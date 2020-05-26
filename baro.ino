@@ -502,7 +502,7 @@ void loop() {
     confdisplay = false;
   }else{
     if (turn >= 225) { //8s x 225 = 30 minutes
-     Wire.begin();
+      Wire.begin();
       //digitalWrite(bmpPower, HIGH);
       digitalWrite(lcdPower, HIGH);
       delay(200);
@@ -510,7 +510,7 @@ void loop() {
       float p = bmp.pressure / 100.0;
       update_pressure(p+altcor);
       turn = 0;
-      delay(500);
+      //delay(200);
       digitalWrite(lcdPower, LOW);
       //digitalWrite(bmpPower, LOW);
       // turn off I2C
