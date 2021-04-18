@@ -268,7 +268,7 @@ void flashBattery ()
   }  // end of flash
 
 void setup_bmp(){
-  bmp.begin();
+  bmp.begin_I2C();
   // Set up oversampling and filter initialization
   bmp.setTemperatureOversampling(BMP3_OVERSAMPLING_8X);
   bmp.setPressureOversampling(BMP3_OVERSAMPLING_4X);
@@ -295,10 +295,10 @@ void setup_lcd(){
 void battery_sym() {
   getBandgap();
   int b = getBandgap();
-  if (b > 310) {
+  if (b > 360) {
     lcd.write((byte)5);
   }
-  if (b > 350) {
+  if (b > 375) {
     lcd.write((byte)6);
   } 
   if (b > 400) {
@@ -423,8 +423,11 @@ void loop() {
   if (dispon == true) {
     Wire.begin();
     //digitalWrite(bmpPower, HIGH);
+    byte temperature = 0;
+    byte humidity = 0;
+    dht11.read(&temperature, &humidity, NULL);
+    delay(1000);
     digitalWrite(lcdPower, HIGH);
-    delay(200);
     setup_bmp();
     setup_lcd();
     float t = bmp.temperature;
@@ -432,8 +435,7 @@ void loop() {
     float trd = get_trend(0);
     float trd2 = get_trend(6);
     //int tint = float_to_int(t,3,1);
-    byte temperature = 0;
-    byte humidity = 0;
+
     int err = SimpleDHTErrSuccess;
     lcd.clear();
     lcd.setCursor(0, 0);
@@ -522,7 +524,7 @@ void loop() {
     turn++;
   } 
   getBandgap(); 
-  if (getBandgap() < 310) { // If voltage below 3 volts blink led
+  if (getBandgap() < 360) { // If voltage below 3 volts blink led
     flashBattery();
   }
   watchdogEnable();
