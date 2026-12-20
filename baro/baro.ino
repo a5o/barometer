@@ -28,6 +28,25 @@ volatile unsigned int wdtTicks = 0;
 float altcor;
 float pressure_vals[13];
 
+const unsigned long DISPLAY_IDLE_MS = 8000;
+const unsigned long BUTTON_DEBOUNCE_MS = 50;
+const byte BTN_CYCLE = 0;
+const byte BTN_RESET = 1;
+const byte BUTTON_COUNT = 2;
+const int button_pins[BUTTON_COUNT] = { wakeUpPin, wakeUpPinConf };
+bool button_stable[BUTTON_COUNT];
+bool button_last_raw[BUTTON_COUNT];
+unsigned long button_last_change[BUTTON_COUNT];
+
+float current_temp = 0;
+float current_hum = 0;
+float min_temp = 0;
+float max_temp = 0;
+float min_hum = 0;
+float max_hum = 0;
+bool have_temp = false;
+bool have_hum = false;
+
 byte upup[] = { B00100, B01110, B11111, B00000, B00100, B01110, B11111, B00000 };
 byte up[] = { B00000, B00000, B00100, B01110, B11111, B00000, B00000, B00000 };
 byte equal[] = { B00000, B00000, B00000, B11111, B11111, B00000, B00000, B00000 };
@@ -88,6 +107,35 @@ void update_pressure(float val) {
     pressure_vals[i - 1] = pressure_vals[i];
   }
   pressure_vals[12] = val;
+}
+
+void update_temperature(float t) {
+  if (isnan(t)) return;
+  current_temp = t;
+  if (!have_temp) {
+    min_temp = max_temp = t;
+    have_temp = true;
+  } else {
+    if (t < min_temp) min_temp = t;
+    if (t > max_temp) max_temp = t;
+  }
+}
+
+void update_humidity(float h) {
+  if (isnan(h)) return;
+  current_hum = h;
+  if (!have_hum) {
+    min_hum = max_hum = h;
+    have_hum = true;
+  } else {
+    if (h < min_hum) min_hum = h;
+    if (h > max_hum) max_hum = h;
+  }
+}
+
+void reset_minmax() {
+  if (have_temp) min_temp = max_temp = current_temp;
+  if (have_hum) min_hum = max_hum = current_hum;
 }
 
 int cmpfunc(const void *a, const void *b) {
@@ -193,6 +241,28 @@ void print_trend(float trd) {
   else lcd.write((byte)4);
 }
 
+void button_begin(byte i) {
+  bool raw = digitalRead(button_pins[i]);
+  button_stable[i] = raw;
+  button_last_raw[i] = raw;
+  button_last_change[i] = millis();
+}
+
+// Returns true once per debounced falling edge (HIGH -> LOW).
+bool button_pressed(byte i) {
+  bool raw = digitalRead(button_pins[i]);
+  unsigned long now = millis();
+  if (raw != button_last_raw[i]) {
+    button_last_raw[i] = raw;
+    button_last_change[i] = now;
+  }
+  if (now - button_last_change[i] >= BUTTON_DEBOUNCE_MS && raw != button_stable[i]) {
+    button_stable[i] = raw;
+    if (raw == LOW) return true;
+  }
+  return false;
+}
+
 // Arm the WDT once: interrupt mode, 8 s. It keeps running during sleep and
 // during display/config, so button wakes do not reset the sampling schedule.
 void wdtStart() {
@@ -267,6 +337,89 @@ void configure() {
   }
 }
 
+void show_current(bool bmpOk, float humidity) {
+  lcd.clear();
+  lcd.setCursor(0, 0);
+  if (bmpOk) {
+    float t = bmp.temperature;
+    float p = bmp.pressure / 100.0;
+    float trd = get_trend(0);
+    float trd2 = get_trend(6);
+
+    lcd.print(t);
+    lcd.print("\337C");
+    if (!isnan(humidity)) {
+      lcd.setCursor(8, 0);
+      lcd.print((int)round(humidity));
+      lcd.print("%H");
+    }
+    battery_sym();
+    lcd.setCursor(0, 1);
+    lcd.print((int)round(p + altcor));
+    lcd.print("h ");
+    print_trend(trd);
+    print_trend(trd2);
+    lcd.print(" ");
+    lcd.print(get_forecast(trd2, p + altcor));
+  } else {
+    lcd.print("BMP error");
+    battery_sym();
+  }
+}
+
+void print_minmax_row(int row, const char* label, bool temp_ok, float temp, bool hum_ok, float hum) {
+  lcd.setCursor(0, row);
+  lcd.print(label);
+  if (temp_ok) lcd.print(temp, 1);
+  else lcd.print("--.-");
+  lcd.print("\337C ");
+  if (hum_ok) lcd.print((int)round(hum));
+  else lcd.print("--");
+  lcd.print("%");
+}
+
+void show_minmax() {
+  lcd.clear();
+  print_minmax_row(0, "Max ", have_temp, max_temp, have_hum, max_hum);
+  print_minmax_row(1, "Min ", have_temp, min_temp, have_hum, min_hum);
+}
+
+// Pin 2 wakes to the current page; further presses toggle current <-> min/max.
+// Pin 3 resets min/max to the latest current readings while on the min/max page.
+// Pressure-correction config is entered only by a pin-3 wake from sleep.
+void display_pages() {
+  bus_on();
+  bool shtOk = sht31.begin(0x44);
+  float humidity = shtOk ? sht31.readHumidity() : NAN;
+  if (!isnan(humidity)) update_humidity(humidity);
+  bool bmpOk = setup_bmp();
+  if (bmpOk) update_temperature(bmp.temperature);
+  setup_lcd();
+  show_current(bmpOk, humidity);
+
+  button_begin(BTN_CYCLE);
+  button_begin(BTN_RESET);
+
+  bool minmax_page = false;
+  unsigned long last_action = millis();
+  while (millis() - last_action < DISPLAY_IDLE_MS) {
+    bool cycle_pressed = button_pressed(BTN_CYCLE);
+    bool reset_pressed = button_pressed(BTN_RESET);
+    if (cycle_pressed) {
+      last_action = millis();
+      minmax_page = !minmax_page;
+      if (minmax_page) show_minmax();
+      else show_current(bmpOk, humidity);
+    } else if (minmax_page && reset_pressed) {
+      reset_minmax();
+      show_minmax();
+      last_action = millis();
+    }
+    delay(10);
+  }
+  bus_off();
+}
+
 void setup() {
   pinMode(wakeUpPin, INPUT_PULLUP);
   pinMode(wakeUpPinConf, INPUT_PULLUP);
@@ -279,7 +432,10 @@ void setup() {
 
   bus_on();
   float p = 1013.0;
-  if (setup_bmp()) p = bmp.pressure / 100.0;
+  if (setup_bmp()) {
+    p = bmp.pressure / 100.0;
+    update_temperature(bmp.temperature);
+  }
   for (int i = 0; i < 13; i++) pressure_vals[i] = p + altcor;
   bus_off();
 
@@ -289,7 +445,11 @@ void setup() {
 void loop() {
   if (readTicks() >= 225) {  // 8 s x 225 = 30 minutes
     bus_on();
+    bool shtOk = sht31.begin(0x44);
+    float humidity = shtOk ? sht31.readHumidity() : NAN;
+    if (!isnan(humidity)) update_humidity(humidity);
     if (setup_bmp()) {
+      update_temperature(bmp.temperature);
       update_pressure(bmp.pressure / 100.0 + altcor);
     }
     bus_off();
@@ -299,41 +459,7 @@ void loop() {
   }
 
   if (dispon) {
-    bus_on();
-    bool shtOk = sht31.begin(0x44);
-    float humidity = shtOk ? sht31.readHumidity() : NAN;
-    bool bmpOk = setup_bmp();
-    setup_lcd();
-
-    lcd.clear();
-    lcd.setCursor(0, 0);
-    if (bmpOk) {
-      float t = bmp.temperature;
-      float p = bmp.pressure / 100.0;
-      float trd = get_trend(0);
-      float trd2 = get_trend(6);
-
-      lcd.print(t);
-      lcd.print("\337C");
-      if (!isnan(humidity)) {
-        lcd.setCursor(8, 0);
-        lcd.print((int)round(humidity));
-        lcd.print("%H");
-      }
-      battery_sym();
-      lcd.setCursor(0, 1);
-      lcd.print((int)round(p + altcor));
-      lcd.print("h ");
-      print_trend(trd);
-      print_trend(trd2);
-      lcd.print(" ");
-      lcd.print(get_forecast(trd2, p + altcor));
-    } else {
-      lcd.print("BMP error");
-      battery_sym();
-    }
-    delay(8000);
-    bus_off();
+    display_pages();
     dispon = false;
   } else if (confdisplay) {
     bus_on();
