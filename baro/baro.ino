@@ -24,7 +24,7 @@ const int BATT_LOW = 360;                    // Vcc*100: 360 = 3.6 V
 
 volatile bool dispon = false;
 volatile bool confdisplay = false;
-int turn = 0;
+volatile unsigned int wdtTicks = 0;
 float altcor;
 float pressure_vals[13];
 
@@ -64,9 +64,9 @@ void bus_off() {
   digitalWrite(A5, LOW);
 }
 
-// watchdog interrupt
+// watchdog interrupt: count 8 s ticks; keep the WDT running as the timebase
 ISR(WDT_vect) {
-  wdt_disable();
+  wdtTicks++;
 }
 
 void wakeUp() {
@@ -193,13 +193,26 @@ void print_trend(float trd) {
   else lcd.write((byte)4);
 }
 
-void watchdogEnable() {
-  ADCSRA = 0;  // disable ADC
+// Arm the WDT once: interrupt mode, 8 s. It keeps running during sleep and
+// during display/config, so button wakes do not reset the sampling schedule.
+void wdtStart() {
+  noInterrupts();
   MCUSR = 0;
   WDTCSR = bit(WDCE) | bit(WDE);
   WDTCSR = bit(WDIE) | bit(WDP3) | bit(WDP0);  // interrupt mode, 8 s
   wdt_reset();
+  interrupts();
+}
 
+unsigned int readTicks() {
+  noInterrupts();
+  unsigned int t = wdtTicks;
+  interrupts();
+  return t;
+}
+
+void sleepUntilWake() {
+  ADCSRA = 0;  // disable ADC
   set_sleep_mode(SLEEP_MODE_PWR_DOWN);
   sleep_enable();
 
@@ -269,9 +282,22 @@ void setup() {
   if (setup_bmp()) p = bmp.pressure / 100.0;
   for (int i = 0; i < 13; i++) pressure_vals[i] = p + altcor;
   bus_off();
+
+  wdtStart();
 }
 
 void loop() {
+  if (readTicks() >= 225) {  // 8 s x 225 = 30 minutes
+    bus_on();
+    if (setup_bmp()) {
+      update_pressure(bmp.pressure / 100.0 + altcor);
+    }
+    bus_off();
+    noInterrupts();
+    wdtTicks -= 225;  // keep any ticks that occurred during the sample
+    interrupts();
+  }
+
   if (dispon) {
     bus_on();
     bool shtOk = sht31.begin(0x44);
@@ -315,19 +341,9 @@ void loop() {
     configure();
     bus_off();
     confdisplay = false;
-  } else {
-    if (turn >= 225) {  // 8 s x 225 = 30 minutes
-      bus_on();
-      if (setup_bmp()) {
-        update_pressure(bmp.pressure / 100.0 + altcor);
-      }
-      turn = 0;
-      bus_off();
-    }
-    turn++;
   }
   if (getBandgap() < BATT_LOW) {
     flashBattery();
   }
-  watchdogEnable();
+  sleepUntilWake();
 }
