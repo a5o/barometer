@@ -1,14 +1,17 @@
 #include <Wire.h>
 #include <Adafruit_Sensor.h>
 #include "Adafruit_BMP3XX.h"
+#include "Adafruit_SHT31.h"
 #include <LiquidCrystal_I2C.h>
-#include <SimpleDHT.h>
+//#include <SimpleDHT.h>
 #include <avr/sleep.h>
 #include <avr/wdt.h>
 #include <EEPROM.h>
 
 
 #define DEBUG 1
+
+Adafruit_SHT31 sht31 = Adafruit_SHT31();
 
 const int wakeUpPin = 2;
 const int wakeUpPinConf = 3;
@@ -120,7 +123,7 @@ byte bat3[] = {
 };
 
  
-SimpleDHT11 dht11(pinDHT11);
+//SimpleDHT11 dht11(pinDHT11);
 
 LiquidCrystal_I2C lcd(0x27, 16, 2); 
 
@@ -183,8 +186,9 @@ void update_pressure(float (val)) {
   pressure_vals[12] = val;
 }
 
-float cmpfunc (const void * a, const void * b) {
-   return ( *(float*)a - *(float*)b );
+int cmpfunc(const void *a, const void *b) {
+  float x = *(float*)a, y = *(float*)b;
+  return (x > y) - (x < y);
 }
 
 float get_trend (int start){
@@ -423,10 +427,13 @@ void setup() {
 void loop() {
   if (dispon == true) {
     Wire.begin();
+    sht31.begin(0x44);
+    //float temperature = sht31.readTemperature();
+    float humidity = sht31.readHumidity();
     //digitalWrite(bmpPower, HIGH);
-    byte temperature = 0;
-    byte humidity = 0;
-    dht11.read(&temperature, &humidity, NULL);
+    //byte temperature = 0;
+    //byte humidity = 0;
+    //dht11.read(&temperature, &humidity, NULL);
     delay(1000);
     digitalWrite(lcdPower, HIGH);
     setup_bmp();
@@ -437,16 +444,16 @@ void loop() {
     float trd2 = get_trend(6);
     //int tint = float_to_int(t,3,1);
 
-    int err = SimpleDHTErrSuccess;
+    //int err = SimpleDHTErrSuccess;
     lcd.clear();
     lcd.setCursor(0, 0);
     lcd.print(t);
     lcd.print("\337C");
-    if ((err = dht11.read(&temperature, &humidity, NULL)) == SimpleDHTErrSuccess) {
+    //if ((err = dht11.read(&temperature, &humidity, NULL)) == SimpleDHTErrSuccess) {
       lcd.setCursor( 8, 0 );
       lcd.print((int)humidity);
       lcd.print("%H ");
-      }
+    //  }
     battery_sym();
     lcd.setCursor( 0, 1 );
     lcd.print(round(p+altcor));
