@@ -122,7 +122,7 @@ byte bat3[] = {
  
 SimpleDHT11 dht11(pinDHT11);
 
-LiquidCrystal_I2C lcd(0x27, 2, 1, 0, 4, 5, 6, 7, 3, POSITIVE); 
+LiquidCrystal_I2C lcd(0x27, 16, 2); 
 
 void from_eeprom (void *ptr,unsigned char dim,unsigned char start_position)
 {
@@ -280,7 +280,8 @@ void setup_bmp(){
 }
 
 void setup_lcd(){
-  lcd.begin(16, 2); 
+  lcd.init();
+  lcd.backlight(); 
   lcd.createChar(0, downdown);
   lcd.createChar(1, down);
   lcd.createChar(2, equal);
