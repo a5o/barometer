@@ -427,15 +427,16 @@ void setup() {
 void loop() {
   if (dispon == true) {
     Wire.begin();
-    sht31.begin(0x44);
+    bool shtOk = sht31.begin(0x44);
+    float humidity = shtOk ? sht31.readHumidity() : NAN;
     //float temperature = sht31.readTemperature();
-    float humidity = sht31.readHumidity();
     //digitalWrite(bmpPower, HIGH);
     //byte temperature = 0;
     //byte humidity = 0;
     //dht11.read(&temperature, &humidity, NULL);
     delay(1000);
     digitalWrite(lcdPower, HIGH);
+    delay(200);
     setup_bmp();
     setup_lcd();
     float t = bmp.temperature;
@@ -450,9 +451,11 @@ void loop() {
     lcd.print(t);
     lcd.print("\337C");
     //if ((err = dht11.read(&temperature, &humidity, NULL)) == SimpleDHTErrSuccess) {
-      lcd.setCursor( 8, 0 );
-      lcd.print((int)humidity);
+    lcd.setCursor( 8, 0 );
+    if (!isnan(humidity)) {
+      lcd.print((int)round(humidity));
       lcd.print("%H ");
+    }
     //  }
     battery_sym();
     lcd.setCursor( 0, 1 );
